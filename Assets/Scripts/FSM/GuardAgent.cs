@@ -6,6 +6,10 @@ using UnityEngine.AI;
 
 public class GuardAgent : MonoBehaviour
 {
+    [Header("Режим работы бота")]
+    [Tooltip("Если галочка стоит — работает BT. Если снята — работает FSM")]
+    [SerializeField] private bool _useBehaviorTree = true;
+
     [SerializeField] private NavMeshAgent _agent;
     [SerializeField] private Transform[] _wayPoints;
     [SerializeField] private Transform _player;
@@ -36,29 +40,44 @@ public class GuardAgent : MonoBehaviour
 
     private void Start()
     {
-        //_machine = GetComponent<StateMachine>(); FSM
-        _agent = GetComponent<NavMeshAgent>(); // FSM, BT
-        //_machine.ChangeState(new PatrolState(this)); FSM
+        _agent = GetComponent<NavMeshAgent>();
 
-        _rootNode = new Selector(new List<Node>
+        if (_useBehaviorTree)
         {
-            new AttackNode(this),
-
-            new Sequence(new List<Node>
+            // --- РЕЖИМ ДЕРЕВА ПОВЕДЕНИЙ (BT) ---
+            _rootNode = new Selector(new List<Node>
             {
-                new AlertNode(this),
-                new ChaseNode(this)
-            }),
+                new AttackNode(this),
 
-            new SearchNode(this),
+                new Sequence(new List<Node>
+                {
+                    new AlertNode(this),
+                    new ChaseNode(this)
+                }),
 
-            new PatrolNode(this)
-        });
+                new SearchNode(this),
+
+                new PatrolNode(this)
+            });
+        }
+        else
+        {
+            // --- РЕЖИМ КОНЕЧНОГО АВТОМАТА (FSM) ---
+            _machine = GetComponent<StateMachine>();
+            if (_machine != null)
+            {
+                _machine.ChangeState(new PatrolState(this));
+            }
+        }
     }
 
     private void Update()
     {
-        _rootNode?.Tick();
+        // Тикаем дерево поведений только если включен режим BT
+        if (_useBehaviorTree)
+        {
+            _rootNode?.Tick();
+        }
     }
 
     public bool CanSeePlayer()
